@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="fr" data-mode="watch">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Babo Suivi</title>
+<style>
+/* Layout: colonne mobile unique — barre de solde, scène canvas, panneaux de mise, tableau des joueurs.
+   Palette: marine profond, orange brûlé, ambre pour l'avion. Jeu à argent fictif. */
+:root {
+  --bg: #0d1330;
+  --bg-2: #141b3f;
+  --panel: #18204a;
+  --panel-2: #232c5c;
+  --line: #2a346a;
+  --fg: #eef1ff;
+  --muted: #8f9acb;
+  --accent: #e7712e;
+  --accent-2: #d9514e;
+  --accent-ink: #fff;
+  --amber: #f3b23d;
+  --good: #3ecf8e;
+  --bad: #ff5d6c;
+  --font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-num: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { background: var(--bg); }
+body {
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 15px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 28px;
+  -webkit-tap-highlight-color: transparent;
+}
+.app { max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+/* barre du haut */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { font-family: var(--font-num); font-weight: 700; font-size: 24px; letter-spacing: .06em; text-transform: uppercase; }
+.brand b { color: var(--accent); }
+.wallet { display: flex; background: #3a3f5a; border-radius: 12px; padding: 4px; gap: 6px; align-items: center; }
+.wallet span { padding: 0 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wallet button { background: #3ac36f; border-radius: 8px; width: 36px; height: 30px; font-size: 22px; font-weight: 700; line-height: 1; }
+.fiction { text-align: center; font-size: 12px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+
+/* scène */
+.tabs { display: grid; grid-template-columns: 1fr 1.5fr; gap: 12px; }
+.tab { height: 40px; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-size: 17px; }
+.tab.on { background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+.stage { position: relative; height: 250px; background: var(--bg-2); border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mult { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-family: var(--font-num); font-weight: 700; font-size: 58px; font-variant-numeric: tabular-nums; text-shadow: 0 2px 14px rgba(0,0,0,.5); }
+.mult.crash { color: var(--bad); }
+.status { position: absolute; left: 0; right: 0; top: 14px; text-align: center; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.wait { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.wait.on { display: flex; }
+.wait .n { font-family: var(--font-num); font-size: 76px; font-weight: 700; line-height: 1; }
+.wait .bar { width: 56%; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.wait .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transform-origin: left; }
+.hist { position: absolute; left: 10px; right: 10px; top: 10px; display: none; flex-wrap: wrap; gap: 6px; background: rgba(13,19,48,.92); padding: 10px; border-radius: 10px; border: 1px solid var(--line); z-index: 2; max-height: 200px; overflow: auto; }
+.hist.on { display: flex; }
+.chip { font-family: var(--font-num); font-weight: 600; font-size: 16px; padding: 2px 9px; border-radius: 999px; background: var(--panel-2); font-variant-numeric: tabular-nums; }
+.chip.lo { color: #6cb8ff; } .chip.mid { color: #b48cff; } .chip.hi { color: #ff7ac1; }
+.hist .empty { color: var(--muted); }
+
+/* mises */
+.bet { position: relative; background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; grid-template-columns: minmax(0,1fr) 138px; gap: 8px; align-items: start; }
+.bet .amount { grid-column: 1; grid-row: 1; position: relative; min-width: 0; }
+.bet .amount input { width: 100%; height: 48px; border-radius: 8px; border: 0; background: #fff; color: #111; font-size: 20px; padding: 0 40px 0 12px; font-variant-numeric: tabular-nums; }
+.bet .amount .clr { position: absolute; right: 0; top: 0; width: 40px; height: 48px; background: none; color: #333; font-size: 20px; }
+.bet .auto { grid-column: 2; grid-row: 1; font-size: 12px; height: 48px; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-weight: 600; font-size: 14px; line-height: 1.15; text-transform: uppercase; padding: 0 6px; }
+.bet .auto.on { background: var(--accent); color: var(--accent-ink); }
+.bet .rm { position: absolute; top: -9px; right: -7px; width: 26px; height: 26px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--line); font-size: 13px; line-height: 1; z-index: 1; }
+.bet .chips { grid-column: 1; grid-row: 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bet .chips button { height: 40px; padding: 0; border-radius: 6px; background: var(--panel-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.bet .go { grid-column: 2; grid-row: 2; align-self: stretch; width: auto; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 17px; text-transform: uppercase; padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
+.bet .go small { font-weight: 400; font-size: 12px; text-transform: none; opacity: .9; }
+.bet .go.cash { background: var(--good); color: #062014; }
+.bet .go.cancel { background: var(--panel-2); }
+.bet .go.dead { background: var(--panel-2); color: var(--muted); }
+.bet .go.won { background: #1f6f4a; }
+.bet .autoat { grid-column: 1 / 3; grid-row: 3; display: none; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.bet .autoat.on { display: flex; }
+.bet .autoat input { width: 90px; height: 36px; border-radius: 6px; border: 0; background: var(--panel-2); color: var(--fg); padding: 0 10px; font-size: 16px; }
+.add { height: 48px; border-radius: 8px; background: var(--panel-2); font-weight: 700; font-size: 16px; text-transform: uppercase; letter-spacing: .03em; width: 100%; max-width: 330px; align-self: center; }
+
+/* stats + tableau */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 10px 10px 0 0; padding: 12px 6px; gap: 6px; color: var(--accent-ink); }
+.stats div { min-width: 0; }
+.stats span { display: block; font-size: 14px; }
+.stats b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.table { background: var(--bg-2); border-radius: 0 0 10px 10px; margin-top: -12px; overflow: hidden; }
+.row { display: grid; grid-template-columns: 1.1fr .6fr 1.2fr .9fr; padding: 8px 10px; text-align: center; font-variant-numeric: tabular-nums; align-items: center; font-size: 14px; }
+.row.head { color: var(--muted); text-transform: uppercase; font-size: 12px; letter-spacing: .04em; padding-block: 12px; }
+.row .you { color: var(--amber); font-weight: 700; }
+.row .lost { color: var(--bad); }
+.row .win { color: var(--good); }
+
+/* dialogue */
+.dlg { position: fixed; inset: 0; background: rgba(5,8,24,.78); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 20; }
+.dlg.on { display: flex; }
+.dlg .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; max-width: 420px; max-height: 80vh; overflow: auto; }
+.dlg h2 { margin: 0 0 10px; font-family: var(--font-num); font-size: 26px; letter-spacing: .04em; text-transform: uppercase; }
+.dlg p { margin: 0 0 10px; line-height: 1.45; color: #cfd6ff; }
+.dlg .ok { margin-top: 6px; width: 100%; height: 44px; border-radius: 8px; background: var(--accent); font-weight: 700; }
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: #0a0f26; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 30; max-width: 90%; text-align: center; }
+.toast.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+
+.histbar { display: none; }
+[data-mode="watch"] .histbar { display: flex; flex-wrap: wrap; gap: 6px; }
+[data-mode="watch"] .tabs, [data-mode="watch"] #bets, [data-mode="watch"] #add, [data-mode="watch"] .wallet { display: none; }
+[data-mode="watch"] .stage { height: 330px; }
+[data-mode="watch"] .mult { font-size: 76px; }
+[data-mode="watch"] .app { max-width: 560px; }
+.sub { color: var(--muted); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="brand">Ba<b>bo</b></div>
+    <div class="wallet"><span id="bal">0 BC</span><button id="topup" aria-label="Recharger le solde fictif">+</button></div>
+    <div class="sub">Écran de suivi</div>
+  </div>
+  <div class="fiction">Argent fictif · jeu de démonstration</div>
+
+  <div class="tabs">
+    <button class="tab" id="tRules">Règles</button>
+    <button class="tab on" id="tHist">⏱ HISTORIQUE</button>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="status" id="status"></div>
+    <div class="mult" id="mult"></div>
+    <div class="wait on" id="wait"><div class="n" id="wn">5</div><div class="bar"><i id="wbar"></i></div><div style="color:var(--muted);font-size:13px;letter-spacing:.1em;text-transform:uppercase">Décollage imminent</div></div>
+    <div class="hist" id="hist"></div>
+  </div>
+
+  <div class="histbar" id="hbar"></div>
+
+  <div id="bets" style="display:flex;flex-direction:column;gap:12px"></div>
+  <button class="add" id="add">＋ Ajouter un pari</button>
+
+  <div>
+    <div class="stats">
+      <div><span>👤 Nombre de paris</span><b id="sCount">0</b></div>
+      <div><span>Total des paris</span><b id="sTotal">0 BC</b></div>
+      <div><span>Gains totaux</span><b id="sWin">0 BC</b></div>
+    </div>
+    <div class="table">
+      <div class="row head"><div>Utilisateur</div><div>Cote</div><div>Pari</div><div>Gain</div></div>
+      <div id="rows"></div>
+    </div>
+  </div>
+</div>
+
+<div class="dlg" id="dlg"><div class="card">
+  <h2>Règles</h2>
+  <p>Place une mise avant le décollage. L'avion monte et la cote augmente. Encaisse avant qu'il explose pour gagner mise × cote.</p>
+  <p>Si l'avion explose avant ton encaissement, la mise est perdue. Le « jeu automatique » encaisse tout seul à la cote que tu choisis.</p>
+  <p>Le point d'explosion est tiré au hasard à chaque tour, avec un avantage de la maison de 3 %. Personne ne peut le connaître à l'avance, y compris toi.</p>
+  <p>Babo est une démo. Tout l'argent (BC) est fictif et les autres joueurs de la liste sont simulés.</p>
+  <button class="ok" id="dok">Compris</button>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = function (n) { return Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 2, minimumFractionDigits: 0 }); };
+  var WATCH = document.documentElement.getAttribute("data-mode") === "watch";
+  var K = 0.085, CAPM = 12, START_BAL = 100000;
+  var mAt = function (t) { return Math.exp(K * t); };
+  var tAt = function (v) { return Math.log(v) / K; };
+  function rand(a, b, r) { return a + (r || Math.random)() * (b - a); }
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  /* ---------- solde fictif ---------- */
+  var balance = START_BAL;
+  try { var sv = parseFloat(localStorage.getItem("babo_bal")); if (isFinite(sv) && sv >= 0) balance = sv; } catch (e) {}
+  function setBal(v) { balance = Math.round(v * 100) / 100; $("bal").textContent = fmt(balance) + " BC"; try { localStorage.setItem("babo_bal", String(balance)); } catch (e) {} }
+  setBal(balance);
+  $("topup").onclick = function () { if (balance < START_BAL) { setBal(START_BAL); toast("Solde fictif rechargé"); } else toast("Ton solde est déjà plein"); };
+  var tt;
+  function toast(msg) { var t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(function () { t.classList.remove("on"); }, 2200); }
+
+  /* ---------- synchronisation avec le serveur ---------- */
+  var offset = 0, synced = false, lastPoll = 0, WAIT_MS = 6000;
+  var roundId = null, slotStart = 0, phase = "wait", crashAt = null, m = 1, history = [], flyT0 = 0;
+  var nowS = function () { return Date.now() + offset; };
+
+  function poll() {
+    var t0 = Date.now();
+    fetch("/api/round", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      var t1 = Date.now(), est = d.now + (t1 - t0) / 2 - t1;
+      offset = synced ? offset * 0.6 + est * 0.4 : est;
+      if (Math.abs(est - offset) > 1500) offset = est;
+      synced = true; lastPoll = t1; WAIT_MS = d.wait;
+      if (d.id !== roundId) { roundId = d.id; slotStart = d.slotStart; crashAt = null; beginRound(); }
+      history = d.history; renderHist();
+      if (d.phase === "crash" && phase !== "crash") doCrash(d.crashAt);
+      schedule();
+    }).catch(function () { schedule(); });
+  }
+  function schedule() { setTimeout(poll, phase === "fly" ? 200 : phase === "crash" ? 500 : 700); }
+
+  /* ---------- panneaux de mise ---------- */
+  var panels = [], uid = 0, CHIPS = [200, 800, 2000, 6000, 20000, 70000], myRows = [];
+  function canEdit(p) { return p.status === "idle" || p.status === "won" || p.status === "lost" || p.status === "next"; }
+  function mkPanel(amount) {
+    var p = { id: ++uid, amount: amount || 400, auto: false, autoAt: 2, status: "idle", stake: 0, win: 0, round: null };
+    var el = document.createElement("div"); el.className = "bet";
+    el.innerHTML =
+      '<div class="amount"><input inputmode="numeric" aria-label="Montant de la mise"><button class="clr" aria-label="Effacer">✕</button></div>' +
+      '<button class="auto">Activer le jeu automatique</button>' +
+      '<button class="rm" aria-label="Retirer ce pari">✕</button>' +
+      '<div class="chips"></div><button class="go"></button>' +
+      '<div class="autoat"><label>Encaisser automatiquement à</label><input inputmode="decimal" aria-label="Cote d\'encaissement automatique"><span>x</span></div>';
+    p.el = el; p.inp = el.querySelector(".amount input"); p.inp.value = p.amount;
+    p.go = el.querySelector(".go"); p.autoBtn = el.querySelector(".auto"); p.autoRow = el.querySelector(".autoat");
+    p.autoInp = p.autoRow.querySelector("input"); p.autoInp.value = p.autoAt;
+    var chips = el.querySelector(".chips");
+    CHIPS.forEach(function (c) { var b = document.createElement("button"); b.textContent = c; b.onclick = function () { if (canEdit(p)) { p.amount = c; p.inp.value = c; } }; chips.appendChild(b); });
+    p.inp.oninput = function () { var v = parseFloat(p.inp.value.replace(",", ".")); p.amount = isFinite(v) ? v : 0; };
+    el.querySelector(".clr").onclick = function () { if (canEdit(p)) { p.inp.value = ""; p.amount = 0; p.inp.focus(); } };
+    p.autoBtn.onclick = function () { p.auto = !p.auto; p.autoBtn.classList.toggle("on", p.auto); p.autoRow.classList.toggle("on", p.auto); p.autoBtn.textContent = p.auto ? "Jeu automatique activé" : "Activer le jeu automatique"; };
+    p.autoInp.oninput = function () { var v = parseFloat(p.autoInp.value.replace(",", ".")); p.autoAt = isFinite(v) && v >= 1.01 ? v : 0; };
+    el.querySelector(".rm").onclick = function () {
+      if (p.status === "live") { toast("Encaisse d'abord ton pari en cours"); return; }
+      if (p.status === "queued") setBal(balance + p.stake);
+      panels = panels.filter(function (x) { return x !== p; }); el.remove(); $("add").style.display = panels.length >= 4 ? "none" : "";
+    };
+    p.go.onclick = function () { onGo(p); };
+    $("bets").appendChild(el); panels.push(p); paintGo(p);
+    $("add").style.display = panels.length >= 4 ? "none" : "";
+    return p;
+  }
+  function validAmount(p) {
+    if (!(p.amount >= 100)) { toast("Mise minimale : 100 BC"); return false; }
+    if (p.amount > 70000) { toast("Mise maximale : 70 000 BC"); return false; }
+    return true;
+  }
+  function place(p) {
+    if (!validAmount(p)) return false;
+    if (p.amount > balance) { toast("Solde insuffisant. Appuie sur + pour recharger."); return false; }
+    p.stake = p.amount; p.win = 0; setBal(balance - p.stake); p.status = "queued"; return true;
+  }
+  function onGo(p) {
+    if (p.status === "live") { cashout(p, m); return; }
+    if (p.status === "queued") { setBal(balance + p.stake); p.status = "idle"; }
+    else if (p.status === "next") { p.status = "idle"; }
+    else if (phase === "wait" && roundId !== null) { place(p); }
+    else if (validAmount(p)) { p.status = "next"; }
+    paintGo(p);
+  }
+  function cashout(p, at) {
+    p.win = Math.floor(p.stake * at * 100) / 100; p.cote = at; p.status = "won"; setBal(balance + p.win);
+    toast("Encaissé x" + at.toFixed(2) + " : +" + fmt(p.win) + " BC");
+    myRows.unshift({ you: true, name: "Toi", bet: p.stake, cote: at, win: p.win, done: true, pid: p.id }); myRows = myRows.slice(0, 4);
+    paintGo(p); renderRows();
+  }
+  function paintGo(p) {
+    var g = p.go, s = p.status; g.className = "go";
+    if (s === "idle" || s === "lost") g.innerHTML = 'PLACER UN PARI<small>sur le prochain tour</small>';
+    else if (s === "next") { g.classList.add("cancel"); g.innerHTML = 'ANNULER<small>pari prévu au prochain tour</small>'; }
+    else if (s === "queued") { g.classList.add("cancel"); g.innerHTML = 'ANNULER<small>' + fmt(p.stake) + ' BC en jeu</small>'; }
+    else if (s === "live") { g.classList.add("cash"); g.innerHTML = 'ENCAISSER<small>' + fmt(Math.floor(p.stake * m * 100) / 100) + ' BC</small>'; }
+    else if (s === "won") { g.classList.add("won"); g.innerHTML = 'GAGNÉ<small>+' + fmt(p.win) + ' BC (x' + p.cote.toFixed(2) + ')</small>'; }
+  }
+  $("add").onclick = function () { if (panels.length < 4) mkPanel(400); };
+
+  /* ---------- joueurs simulés : mêmes pour tous les appareils (graine = numéro du tour) ---------- */
+  var bots = [], botStats = { count: 0, total: 0, win: 0 };
+  function newBots(id) {
+    var r = mulberry(id | 0); bots = [];
+    for (var i = 0; i < 24; i++) {
+      var bet = Math.round(rand(1500, 22000, r) * 100) / 100, q = r();
+      var target = q < 0.55 ? rand(1.1, 2.2, r) : q < 0.85 ? rand(2.2, 6, r) : rand(6, 30, r);
+      bots.push({ name: "*******" + String(Math.floor(rand(10, 99, r))), bet: bet, target: target, cote: 0, win: 0, done: false });
+    }
+    bots.sort(function (a, b) { return b.bet - a.bet; });
+    botStats.total = bots.reduce(function (s, b) { return s + b.bet; }, 0) * 9;
+    botStats.count = Math.round(rand(240, 2900, r)); botStats.win = 0;
+  }
+  function rowHtml(r) {
+    var ok = r.done && r.cote > 0, cls = ok ? "win" : "lost";
+    return '<div class="row"><div class="' + (r.you ? "you" : "lost") + '">' + r.name + '</div><div class="' + cls + '">' + (ok ? "x" + r.cote.toFixed(2) : "x0") + '</div><div style="color:' + (r.you ? "var(--amber)" : "var(--bad)") + '">' + fmt(r.bet) + ' BC</div><div class="' + cls + '">' + fmt(r.win) + ' BC</div></div>';
+  }
+  function renderRows() {
+    var max = WATCH ? 12 : 8, html = "";
+    myRows.forEach(function (r) { html += rowHtml(r); });
+    bots.slice(0, max - myRows.length).forEach(function (r) { html += rowHtml(r); });
+    $("rows").innerHTML = html;
+  }
+  function updateStats() {
+    var k = phase === "wait" ? Math.max(0, Math.min(1, (nowS() - slotStart) / WAIT_MS)) : 1;
+    $("sCount").textContent = fmt(Math.round(botStats.count * k));
+    $("sTotal").textContent = fmt(Math.round(botStats.total * k)) + " BC";
+    $("sWin").textContent = fmt(Math.round(botStats.win)) + " BC";
+  }
+
+  /* ---------- historique (fourni par le serveur) ---------- */
+  function chipHtml(v) { return '<span class="chip ' + (v < 2 ? "lo" : v < 10 ? "mid" : "hi") + '">' + v.toFixed(2) + 'x</span>'; }
+  function renderHist() {
+    var h = history.length ? history.map(chipHtml).join("") : '<span class="empty">Aucun tour terminé pour l\'instant.</span>';
+    $("hist").innerHTML = h; $("hbar").innerHTML = history.map(chipHtml).join("");
+  }
+  $("tHist").onclick = function () { $("hist").classList.toggle("on"); renderHist(); };
+  $("tRules").onclick = function () { $("dlg").classList.add("on"); };
+  $("dok").onclick = function () { $("dlg").classList.remove("on"); };
+  $("dlg").onclick = function (e) { if (e.target === $("dlg")) $("dlg").classList.remove("on"); };
+
+  /* ---------- canvas ---------- */
+  var cv = $("cv"), ctx = cv.getContext("2d"), W = 0, H = 0, dpr = 1, parts = [], lastPt = { x: 40, y: 200 };
+  function resize() { var r = cv.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 2); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  window.addEventListener("resize", resize); resize();
+  var PADL = 26, PADB = 26;
+  function pt(t) { var mm = mAt(t), xf = 0.76 * (1 - Math.exp(-t / 7)), yf = 0.78 * (1 - 1 / mm); return { x: PADL + xf * (W - PADL - 20), y: H - PADB - yf * (H - PADB - 24) }; }
+  function drawBg(tm) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(60,75,150,.18)"; ctx.beginPath(); ctx.moveTo(0, H);
+    for (var x = 0; x <= W; x += 8) ctx.lineTo(x, H * 0.62 + Math.sin(x * 0.018 + tm * 0.0002) * 16 + Math.sin(x * 0.045) * 8);
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(143,154,203,.22)"; ctx.setLineDash([2, 6]); ctx.lineWidth = 1;
+    for (var i = 1; i < 5; i++) { var y = H - PADB - i * (H - PADB - 24) / 5; ctx.beginPath(); ctx.moveTo(PADL, y); ctx.lineTo(W, y); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.fillStyle = "rgba(238,241,255,.8)";
+    for (var j = 0; j < 6; j++) { ctx.beginPath(); ctx.arc(14, H - PADB - j * (H - PADB - 24) / 5, 2.4, 0, 6.3); ctx.fill(); }
+    for (var k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(PADL + 30 + k * (W - PADL - 40) / 5, H - 10, 2.4, 0, 6.3); ctx.fill(); }
+  }
+  function drawPlane(x, y, ang, tm) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+    ctx.fillStyle = "#d9941f"; ctx.beginPath(); ctx.moveTo(-26, -2); ctx.lineTo(-38, -16); ctx.lineTo(-30, -16); ctx.lineTo(-18, -2); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-26, 4); ctx.lineTo(-38, 10); ctx.lineTo(-20, 8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#f3b23d"; ctx.beginPath(); ctx.ellipse(0, 3, 30, 10, 0, 0, 6.3); ctx.fill();
+    ctx.fillStyle = "#fff3cf"; ctx.beginPath(); ctx.ellipse(5, -3, 8, 5, -0.1, 0, 6.3); ctx.fill();
+    ctx.fillStyle = "#ffcf63"; ctx.beginPath(); ctx.moveTo(-6, 6); ctx.lineTo(8, 6); ctx.lineTo(-8, 26); ctx.lineTo(-18, 26); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#c4801a"; ctx.beginPath(); ctx.arc(30, 3, 4, 0, 6.3); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 3; ctx.lineCap = "round";
+    var a = tm * 0.05; ctx.beginPath(); ctx.moveTo(34, 3 - 17 * Math.abs(Math.sin(a))); ctx.lineTo(34, 3 + 17 * Math.abs(Math.sin(a))); ctx.stroke();
+    ctx.restore();
+  }
+  function boom(x, y) { parts = []; for (var i = 0; i < 30; i++) { var a = Math.random() * 6.283, v = rand(1.2, 4.2); parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, r: rand(2, 5), c: i % 3 === 0 ? "#fff" : i % 3 === 1 ? "#f3b23d" : "#e7712e" }); } }
+  function trail(t, alpha) {
+    ctx.strokeStyle = "rgba(243,178,61," + alpha + ")"; ctx.lineWidth = 4; ctx.lineJoin = "round"; ctx.beginPath();
+    for (var i = 0; i <= 70; i++) { var q = pt(t * i / 70); if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y); }
+    ctx.stroke();
+  }
+
+  /* ---------- cycle d'un tour ---------- */
+  function beginRound() {
+    var el = nowS() - slotStart;
+    m = 1; parts = []; myRows = []; crashAt = null;
+    $("mult").textContent = ""; $("mult").classList.remove("crash");
+    newBots(roundId); renderRows();
+    var late = el >= WAIT_MS;
+    panels.forEach(function (p) {
+      if (p.status === "won" || p.status === "lost") p.status = "idle";
+      if (p.status === "next" && !late) { p.status = "idle"; place(p); }
+      paintGo(p);
+    });
+    if (late) startFly(); else { phase = "wait"; $("wait").classList.add("on"); $("status").textContent = "Tour n° " + (roundId % 100000); }
+  }
+  function startFly() {
+    phase = "fly"; flyT0 = slotStart + WAIT_MS; $("wait").classList.remove("on"); $("status").textContent = "En vol · tour n° " + (roundId % 100000);
+    panels.forEach(function (p) { if (p.status === "queued") { p.status = "live"; p.round = roundId; paintGo(p); } });
+  }
+  function doCrash(v) {
+    phase = "crash"; crashAt = v; m = v; $("wait").classList.remove("on");
+    $("mult").textContent = v.toFixed(2) + "x"; $("mult").classList.add("crash"); $("status").textContent = "A explosé";
+    lastPt = pt(tAt(Math.max(v, 1)));
+    boom(lastPt.x, lastPt.y);
+    bots.forEach(function (b) { if (!b.done) b.lostFlag = true; });
+    panels.forEach(function (p) {
+      if (p.status === "won" && p.round === roundId && p.cote > v + 0.005) {      // encaissement arrivé après l'explosion
+        setBal(balance - p.win); p.status = "lost"; p.win = 0; p.cote = 0; myRows = myRows.filter(function (r) { return r.pid !== p.id; });
+        toast("Trop tard : l'avion avait déjà explosé à x" + v.toFixed(2));
+      } else if (p.status === "live") {
+        p.status = "lost"; p.win = 0; p.cote = 0; myRows.unshift({ you: true, name: "Toi", bet: p.stake, cote: 0, win: 0, done: true, pid: p.id }); myRows = myRows.slice(0, 4);
+      }
+      paintGo(p);
+    });
+    renderRows();
+  }
+
+  function frame(now) {
+    drawBg(now);
+    if (!synced) { $("status").textContent = "Connexion au serveur…"; requestAnimationFrame(frame); return; }
+    if (Date.now() - lastPoll > 3500 && phase !== "crash") $("status").textContent = "Reconnexion…";
+    var el = nowS() - slotStart;
+    if (phase === "wait") {
+      var left = Math.max(0, WAIT_MS - el);
+      $("wn").textContent = Math.max(1, Math.ceil(left / 1000)); $("wbar").style.transform = "scaleX(" + Math.min(1, left / WAIT_MS) + ")";
+      updateStats(); if (el >= WAIT_MS) startFly();
+    } else if (phase === "fly") {
+      var t = Math.max(0, (nowS() - flyT0) / 1000); m = Math.min(CAPM, mAt(t));
+      $("mult").textContent = m.toFixed(2) + "x";
+      trail(t, 1);
+      var a = pt(t), b = pt(Math.max(0, t - 0.15)); lastPt = a;
+      ctx.fillStyle = "rgba(243,178,61,.08)"; ctx.beginPath(); ctx.moveTo(PADL, H - PADB);
+      for (var j = 0; j <= 70; j++) { var q = pt(t * j / 70); ctx.lineTo(q.x, q.y); } ctx.lineTo(a.x, H - PADB); ctx.closePath(); ctx.fill();
+      drawPlane(a.x, a.y, Math.atan2(a.y - b.y, a.x - b.x), now);
+      panels.forEach(function (p) { if (p.status === "live") { if (p.auto && p.autoAt > 1 && m >= p.autoAt) cashout(p, p.autoAt); else paintGo(p); } });
+      var ch = false;
+      bots.forEach(function (bt) { if (!bt.done && m >= bt.target) { bt.done = true; bt.cote = bt.target; bt.win = Math.floor(bt.bet * bt.cote * 100) / 100; botStats.win += bt.win * 9; ch = true; } });
+      if (ch) { renderRows(); updateStats(); }
+    } else if (phase === "crash") {
+      trail(tAt(Math.max(crashAt, 1)), 0.55);
+      parts.forEach(function (p) { p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.life -= 0.018; if (p.life > 0) { ctx.globalAlpha = p.life; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * p.life + 1, 0, 6.3); ctx.fill(); } });
+      ctx.globalAlpha = 1;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  renderHist();
+  if (!WATCH) { mkPanel(400); mkPanel(400); }
+  poll(); requestAnimationFrame(frame);
+})();
+</script>
+
+</body>
+</html>
