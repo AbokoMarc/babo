@@ -117,6 +117,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 .histbar { display: none; }
 .verif { display: none; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 13px; overflow-wrap: anywhere; }
 [data-mode="watch"] .verif { display: block; }
+.preview { margin-top:10px; padding:14px; border:1px solid var(--amber); border-radius:10px; background:rgba(243,178,61,.09); text-align:center; }
+.preview strong { display:block; color:var(--amber); font-size:12px; letter-spacing:.1em; text-transform:uppercase; }
+.preview .value { display:block; font-family:var(--font-num); font-size:42px; font-weight:700; margin-top:4px; }
+.preview small { color:var(--muted); }
 [data-mode="watch"] .histbar { display: flex; flex-wrap: wrap; gap: 6px; }
 [data-mode="watch"] .tabs, [data-mode="watch"] #bets, [data-mode="watch"] #add, [data-mode="watch"] .wallet { display: none; }
 [data-mode="watch"] .stage { height: 330px; }
@@ -151,7 +155,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   </div>
 
   <div class="histbar" id="hbar"></div>
-  <div class="verif"><b>Vérification des tours</b><p id="vNow"></p><p id="vLast"></p></div>
+  <div class="verif"><div class="preview"><strong>Résultat futur du tour (mode démo)</strong><span class="value" id="vNext">En attente…</span><small id="vNextInfo">Prévision du serveur de démonstration</small></div><br><b>Vérification des tours</b><p id="vNow"></p><p id="vLast"></p></div>
 
   <div id="bets" style="display:flex;flex-direction:column;gap:12px"></div>
   <button class="add" id="add">＋ Ajouter un pari</button>
@@ -206,13 +210,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 
   function poll() {
     var t0 = Date.now();
-    fetch("/api/round", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+    fetch("/api/round" + (WATCH ? "?preview=1" : ""), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.error) { $("status").textContent = d.error; return setTimeout(poll, 5000); }
       var t1 = Date.now(), est = d.now + (t1 - t0) / 2 - t1;
       offset = synced ? offset * 0.6 + est * 0.4 : est;
       if (Math.abs(est - offset) > 1500) offset = est;
       synced = true; lastPoll = t1; WAIT_MS = d.wait;
-      results = d.results; commits[d.id] = commits[d.id] || { h: d.commit, early: d.phase !== "crash" };
+      results = d.results; if (WATCH && Number.isFinite(Number(d.previewAt))) { $("vNext").textContent = Number(d.previewAt).toFixed(2) + "x"; $("vNextInfo").textContent = "Tour #" + d.id + " · résultat pré-calculé"; } commits[d.id] = commits[d.id] || { h: d.commit, early: d.phase !== "crash" };
       if (d.id !== roundId) { roundId = d.id; slotStart = d.slotStart; crashAt = null; beginRound(); }
       history = results.map(function (r) { return r.c; }); renderHist(); if (WATCH) verify();
       if (d.phase === "crash" && phase !== "crash") doCrash(d.crashAt);
