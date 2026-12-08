@@ -11,3 +11,5 @@ Deploiement
   3. Redeploie. Ouvre /  sur un appareil et /watch.html sur l'autre.
 
 Le point d'explosion du tour en cours n'est jamais envoye avant l'explosion.
+/watch.html verifie chaque tour apres coup : empreinte publiee avant, graine revelee apres.
+Sans BABO_SECRET, le jeu ne demarre pas.
