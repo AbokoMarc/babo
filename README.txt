@@ -1,15 +1,69 @@
-BABO - jeu Crash a argent fictif, synchronise entre appareils
+BABO - Jeu Crash à argent fictif
 
-Fichiers
-  index.html     page de jeu (mises, encaissement)
-  watch.html     ecran de suivi (meme tour en direct, sans mises)
-  api/round.js   fonction serveur : decide du tour pour tout le monde
+DESCRIPTION
+BABO est un jeu Crash de démonstration synchronisé entre plusieurs appareils.
 
-Deploiement
-  1. Mets ce dossier sur Vercel (commande "vercel" dans le dossier, ou import depuis GitHub).
-  2. Dans Vercel > Settings > Environment Variables, ajoute BABO_SECRET avec une longue valeur aleatoire.
-  3. Redeploie. Ouvre /  sur un appareil et /watch.html sur l'autre.
+FICHIERS DU PROJET
 
-Le point d'explosion du tour en cours n'est jamais envoye avant l'explosion.
-/watch.html verifie chaque tour apres coup : empreinte publiee avant, graine revelee apres.
-Sans BABO_SECRET, le jeu ne demarre pas.
+  index.html
+    Page principale du jeu.
+    Affiche les tours, les cotes et les résultats.
+
+  watch.html
+    Page de surveillance.
+    Affiche les informations du tour en cours.
+    Permet de consulter la cote pré-calculée en mode démonstration.
+
+  api/round.js
+    API centrale du projet.
+    Fournit les informations des tours.
+    Synchronise les données entre les appareils.
+    Peut transmettre previewAt en mode aperçu.
+
+SYNCHRONISATION
+
+Les deux pages utilisent la même API.
+
+Page principale :
+  /api/round
+
+Page de surveillance :
+  /api/round?preview=1
+
+Le paramètre preview=1 active l'affichage de la cote
+pré-calculée dans watch.html.
+
+INSTALLATION ET DÉPLOIEMENT
+
+1. Importer le projet sur GitHub.
+2. Connecter le dépôt à Vercel.
+3. Ouvrir les paramètres du projet Vercel.
+4. Aller dans Environment Variables.
+5. Ajouter la variable :
+
+   BABO_SECRET
+
+6. Définir une longue valeur secrète aléatoire.
+7. Redéployer le projet.
+
+UTILISATION
+
+Page principale :
+  https://ton-projet.vercel.app/
+
+Page de surveillance :
+  https://ton-projet.vercel.app/watch.html
+
+IMPORTANT
+
+Le mode preview est destiné exclusivement à la démonstration
+et aux tests avec de l'argent fictif.
+
+Le résultat pré-calculé est accessible via l'API avec
+le paramètre preview=1.
+
+Ne pas utiliser cette fonctionnalité avec de l'argent réel.
+Ne pas considérer le paramètre preview comme une protection
+de sécurité.
+
+Sans BABO_SECRET, l'API ne peut pas calculer les tours.
