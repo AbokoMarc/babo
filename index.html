@@ -1,5 +1,5 @@
-<!doctype html>
-<html lang="fr">
+<html lang="fr"><!doctype html>
+
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -115,6 +115,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 
 .histbar { display: none; }
+.verif { display: none; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 13px; overflow-wrap: anywhere; }
+[data-mode="watch"] .verif { display: block; }
 [data-mode="watch"] .histbar { display: flex; flex-wrap: wrap; gap: 6px; }
 [data-mode="watch"] .tabs, [data-mode="watch"] #bets, [data-mode="watch"] #add, [data-mode="watch"] .wallet { display: none; }
 [data-mode="watch"] .stage { height: 330px; }
@@ -149,6 +151,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   </div>
 
   <div class="histbar" id="hbar"></div>
+  <div class="verif"><b>Vérification des tours</b><p id="vNow"></p><p id="vLast"></p></div>
 
   <div id="bets" style="display:flex;flex-direction:column;gap:12px"></div>
   <button class="add" id="add">＋ Ajouter un pari</button>
@@ -197,24 +200,26 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   function toast(msg) { var t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(function () { t.classList.remove("on"); }, 2200); }
 
   /* ---------- synchronisation avec le serveur ---------- */
-  var offset = 0, synced = false, lastPoll = 0, WAIT_MS = 6000;
+  var results = [], commits = {}, offset = 0, synced = false, lastPoll = 0, WAIT_MS = 6000;
   var roundId = null, slotStart = 0, phase = "wait", crashAt = null, m = 1, history = [], flyT0 = 0;
   var nowS = function () { return Date.now() + offset; };
 
   function poll() {
     var t0 = Date.now();
     fetch("/api/round", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.error) { $("status").textContent = d.error; return setTimeout(poll, 5000); }
       var t1 = Date.now(), est = d.now + (t1 - t0) / 2 - t1;
       offset = synced ? offset * 0.6 + est * 0.4 : est;
       if (Math.abs(est - offset) > 1500) offset = est;
       synced = true; lastPoll = t1; WAIT_MS = d.wait;
+      results = d.results; commits[d.id] = commits[d.id] || { h: d.commit, early: d.phase !== "crash" };
       if (d.id !== roundId) { roundId = d.id; slotStart = d.slotStart; crashAt = null; beginRound(); }
-      history = d.history; renderHist();
+      history = results.map(function (r) { return r.c; }); renderHist(); if (WATCH) verify();
       if (d.phase === "crash" && phase !== "crash") doCrash(d.crashAt);
       schedule();
     }).catch(function () { schedule(); });
   }
-  function schedule() { setTimeout(poll, phase === "fly" ? 200 : phase === "crash" ? 500 : 700); }
+  function schedule() { setTimeout(poll, phase === "fly" ? 300 : phase === "crash" ? 500 : 700); }
 
   /* ---------- panneaux de mise ---------- */
   var panels = [], uid = 0, CHIPS = [200, 800, 2000, 6000, 20000, 70000], myRows = [];
@@ -236,11 +241,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
     p.inp.oninput = function () { var v = parseFloat(p.inp.value.replace(",", ".")); p.amount = isFinite(v) ? v : 0; };
     el.querySelector(".clr").onclick = function () { if (canEdit(p)) { p.inp.value = ""; p.amount = 0; p.inp.focus(); } };
     p.autoBtn.onclick = function () { p.auto = !p.auto; p.autoBtn.classList.toggle("on", p.auto); p.autoRow.classList.toggle("on", p.auto); p.autoBtn.textContent = p.auto ? "Jeu automatique activé" : "Activer le jeu automatique"; };
-    p.autoInp.oninput = function () { var v = parseFloat(p.autoInp.value.replace(",", ".")); p.autoAt = isFinite(v) && v >= 1.01 ? v : 0; };
+    p.autoInp.oninput = function () { var v = parseFloat(p.autoInp.value.replace(",", ".")); p.autoAt = isFinite(v) && v >= 1.01 ? Math.min(v, CAPM) : 0; };
+    p.autoInp.onchange = function () { p.autoInp.value = p.autoAt || ""; save(); };
     el.querySelector(".rm").onclick = function () {
       if (p.status === "live") { toast("Encaisse d'abord ton pari en cours"); return; }
+      if (p.status === "won" && phase === "fly") return;
       if (p.status === "queued") setBal(balance + p.stake);
-      panels = panels.filter(function (x) { return x !== p; }); el.remove(); $("add").style.display = panels.length >= 4 ? "none" : "";
+      panels = panels.filter(function (x) { return x !== p; }); el.remove(); save(); $("add").style.display = panels.length >= 4 ? "none" : "";
     };
     p.go.onclick = function () { onGo(p); };
     $("bets").appendChild(el); panels.push(p); paintGo(p);
@@ -255,21 +262,48 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   function place(p) {
     if (!validAmount(p)) return false;
     if (p.amount > balance) { toast("Solde insuffisant. Appuie sur + pour recharger."); return false; }
-    p.stake = p.amount; p.win = 0; setBal(balance - p.stake); p.status = "queued"; return true;
+    p.stake = p.amount; p.win = 0; setBal(balance - p.stake); p.status = "queued"; p.round = roundId; return true;
   }
   function onGo(p) {
-    if (p.status === "live") { cashout(p, m); return; }
+    if (p.status === "won" && phase === "fly") return; // évite le pari par double tap
+    if (p.status === "live") { if (Date.now() - lastPoll > 2500) toast("Connexion perdue"); else cashout(p, m); return; }
     if (p.status === "queued") { setBal(balance + p.stake); p.status = "idle"; }
     else if (p.status === "next") { p.status = "idle"; }
     else if (phase === "wait" && roundId !== null) { place(p); }
     else if (validAmount(p)) { p.status = "next"; }
-    paintGo(p);
+    paintGo(p); save();
   }
   function cashout(p, at) {
     p.win = Math.floor(p.stake * at * 100) / 100; p.cote = at; p.status = "won"; setBal(balance + p.win);
     toast("Encaissé x" + at.toFixed(2) + " : +" + fmt(p.win) + " BC");
     myRows.unshift({ you: true, name: "Toi", bet: p.stake, cote: at, win: p.win, done: true, pid: p.id }); myRows = myRows.slice(0, 4);
-    paintGo(p); renderRows();
+    paintGo(p); renderRows(); save();
+  }
+  function save() {
+    if (WATCH) return;
+    var l = panels.filter(function (p) { return p.status === "queued" || p.status === "live"; }).map(function (p) { return { stake: p.stake, round: p.round, auto: p.auto, autoAt: p.autoAt }; });
+    try { localStorage.setItem("babo_bets", JSON.stringify(l)); } catch (e) {}
+  }
+  function restore() {
+    var l = [];
+    try { l = JSON.parse(localStorage.getItem("babo_bets")) || []; } catch (e) {}
+    l.slice(0, 4).forEach(function (s) {
+      var p = mkPanel(s.stake); p.stake = s.stake; p.round = s.round; p.status = "queued"; p.autoAt = s.autoAt; p.autoInp.value = s.autoAt;
+      if (s.auto) p.autoBtn.onclick();
+      paintGo(p);
+    });
+    while (panels.length < 2) mkPanel(400);
+  }
+  // Règle le pari d'un panneau une fois le résultat v de son tour connu
+  function settle(p, v) {
+    if (p.status === "won" && p.cote > v + 0.005) {
+      setBal(balance - p.win); p.status = "lost"; p.win = 0; p.cote = 0; myRows = myRows.filter(function (r) { return r.pid !== p.id; });
+      toast("Trop tard : explosion à x" + v.toFixed(2));
+    } else if (p.status === "live" || p.status === "queued") {
+      if (p.auto && p.autoAt > 1 && p.autoAt <= v) cashout(p, p.autoAt);
+      else { p.status = "lost"; p.win = 0; p.cote = 0; myRows.unshift({ you: true, name: "Toi", bet: p.stake, cote: 0, win: 0, done: true, pid: p.id }); myRows = myRows.slice(0, 4); }
+    }
+    p.round = null; paintGo(p); save();
   }
   function paintGo(p) {
     var g = p.go, s = p.status; g.className = "go";
@@ -322,6 +356,19 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   $("dok").onclick = function () { $("dlg").classList.remove("on"); };
   $("dlg").onclick = function (e) { if (e.target === $("dlg")) $("dlg").classList.remove("on"); };
 
+  /* ---------- vérification (écran de suivi) ---------- */
+  function sha(t) { return crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)).then(function (b) { return Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, "0"); }).join(""); }); }
+  function verify() {
+    $("vNow").textContent = "Tour n° " + (roundId % 100000) + " · empreinte " + commits[roundId].h;
+    var r = results[0], c = r && commits[r.id];
+    if (!c || !c.early) { $("vLast").textContent = "En attente d'un tour suivi depuis le début…"; return; }
+    sha(r.seed).then(function (h) {
+      var x = parseInt(r.seed.slice(0, 12), 16) / Math.pow(2, 48);
+      var v = Math.min(CAPM, Math.max(1, Math.floor(97 / (1 - x)) / 100));
+      $("vLast").textContent = (h === c.h && v === r.c ? "✅ Vérifié" : "❌ Non conforme") + " · tour n° " + (r.id % 100000) + " · x" + r.c.toFixed(2) + " · graine " + r.seed;
+    });
+  }
+
   /* ---------- canvas ---------- */
   var cv = $("cv"), ctx = cv.getContext("2d"), W = 0, H = 0, dpr = 1, parts = [], lastPt = { x: 40, y: 200 };
   function resize() { var r = cv.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 2); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
@@ -361,36 +408,34 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   /* ---------- cycle d'un tour ---------- */
   function beginRound() {
     var el = nowS() - slotStart;
-    m = 1; parts = []; myRows = []; crashAt = null;
+    m = 1; parts = []; crashAt = null;
     $("mult").textContent = ""; $("mult").classList.remove("crash");
-    newBots(roundId); renderRows();
+    newBots(roundId);
     var late = el >= WAIT_MS;
     panels.forEach(function (p) {
+      if (p.round !== null && p.round !== roundId) {
+        var r = results.filter(function (x) { return x.id === p.round; })[0];
+        if (r) settle(p, r.c);
+        else { if (p.status === "queued" || p.status === "live") { setBal(balance + p.stake); p.status = "idle"; } p.round = null; }
+      }
       if (p.status === "won" || p.status === "lost") p.status = "idle";
       if (p.status === "next" && !late) { p.status = "idle"; place(p); }
       paintGo(p);
     });
+    myRows = []; renderRows(); save();
     if (late) startFly(); else { phase = "wait"; $("wait").classList.add("on"); $("status").textContent = "Tour n° " + (roundId % 100000); }
   }
   function startFly() {
     phase = "fly"; flyT0 = slotStart + WAIT_MS; $("wait").classList.remove("on"); $("status").textContent = "En vol · tour n° " + (roundId % 100000);
-    panels.forEach(function (p) { if (p.status === "queued") { p.status = "live"; p.round = roundId; paintGo(p); } });
+    panels.forEach(function (p) { if (p.status === "queued") { p.status = "live"; paintGo(p); } });
   }
   function doCrash(v) {
+    if (phase === "wait") startFly();
     phase = "crash"; crashAt = v; m = v; $("wait").classList.remove("on");
     $("mult").textContent = v.toFixed(2) + "x"; $("mult").classList.add("crash"); $("status").textContent = "A explosé";
     lastPt = pt(tAt(Math.max(v, 1)));
     boom(lastPt.x, lastPt.y);
-    bots.forEach(function (b) { if (!b.done) b.lostFlag = true; });
-    panels.forEach(function (p) {
-      if (p.status === "won" && p.round === roundId && p.cote > v + 0.005) {      // encaissement arrivé après l'explosion
-        setBal(balance - p.win); p.status = "lost"; p.win = 0; p.cote = 0; myRows = myRows.filter(function (r) { return r.pid !== p.id; });
-        toast("Trop tard : l'avion avait déjà explosé à x" + v.toFixed(2));
-      } else if (p.status === "live") {
-        p.status = "lost"; p.win = 0; p.cote = 0; myRows.unshift({ you: true, name: "Toi", bet: p.stake, cote: 0, win: 0, done: true, pid: p.id }); myRows = myRows.slice(0, 4);
-      }
-      paintGo(p);
-    });
+    panels.forEach(function (p) { if (p.round === roundId) settle(p, v); });
     renderRows();
   }
 
@@ -424,7 +469,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   }
 
   renderHist();
-  if (!WATCH) { mkPanel(400); mkPanel(400); }
+  if (!WATCH) restore();
   poll(); requestAnimationFrame(frame);
 })();
 </script>
