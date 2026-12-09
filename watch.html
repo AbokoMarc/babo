@@ -43,13 +43,13 @@ main.boom #state { color: #ff5d6c; font-weight: 800; }
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (d.error) { $("state").textContent = d.error; return; }
-        var v = d.previewAt, left = Math.ceil((d.slotStart + d.wait - d.now) / 1000);
+        var v = d.previewAt, left = Math.max(1, Math.ceil((d.slotStart + d.wait - d.now) / d.wait * 7));
         var ok = typeof v === "number";
         $("value").textContent = ok ? v.toFixed(2) + "x" : "…";
         $("value").className = !ok ? "" : v < 2 ? "lo" : v < 10 ? "mid" : "hi";
         $("round").textContent = "Tour n° " + (d.id % 100000);
         document.querySelector("main").classList.toggle("boom", d.phase === "crash");
-        $("state").textContent = d.phase === "fly" ? "En vol" : d.phase === "crash" ? "💥 A explosé" : "Décollage dans " + left + " s";
+        $("state").textContent = d.phase === "fly" ? "En vol" : d.phase === "crash" ? "💥 A explosé" : "Décollage dans " + left;
       })
       .catch(function () { $("state").textContent = "Reconnexion…"; })
       .then(function () { setTimeout(poll, 500); });
