@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Babo Prédiction</title>
+<title>Crash Prédiction</title>
 <style>
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; background: #0d1330; color: #eef1ff; font-family: system-ui, sans-serif; }
@@ -13,17 +13,27 @@ h1 { color: #f3b23d; font-size: clamp(18px, 5vw, 34px); letter-spacing: .12em; t
 #value { font-size: clamp(56px, 19vw, 220px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 #value.lo { color: #6cb8ff; } #value.mid { color: #b48cff; } #value.hi { color: #ff7ac1; }
 #round { font-size: clamp(18px, 4.5vw, 30px); }
-#state, footer { color: #8f9acb; font-size: clamp(14px, 3.5vw, 22px); }
-footer { font-size: 12px; }
+#state { color: #8f9acb; font-size: clamp(14px, 3.5vw, 22px); }
+body { flex-direction: column; gap: 12px; }
+header { text-align: center; font-size: 34px; font-weight: 900; font-style: italic; letter-spacing: .06em; }
+header span { padding: 2px 12px; border-radius: 8px; font-size: 20px; vertical-align: middle; background: linear-gradient(90deg, #e7712e, #d9514e); }
+main { position: relative; overflow: hidden; border-color: #e7712e; }
+main > * { position: relative; }
+main svg { position: absolute; left: 0; bottom: 0; width: 100%; height: 55%; }
+main.boom { border-color: #ff5d6c; animation: shake .4s; }
+main.boom #state { color: #ff5d6c; font-weight: 800; }
+@keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+@media (prefers-reduced-motion: reduce) { main.boom { animation: none; } }
 </style>
 </head>
 <body>
+<header><span>CRASH</span></header>
 <main>
+  <svg viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true"><path d="M0 50 Q65 48 100 4 L100 50Z" fill="#e7712e" opacity=".12"/><path d="M0 50 Q65 48 100 4" fill="none" stroke="#f3b23d" stroke-width="4" vector-effect="non-scaling-stroke"/></svg>
   <h1>Prochaine explosion</h1>
   <div id="value">…</div>
   <div id="round"></div>
   <div id="state">Connexion au serveur…</div>
-  <footer>BABO · démo à argent fictif</footer>
 </main>
 <script>
 (function () {
@@ -38,7 +48,8 @@ footer { font-size: 12px; }
         $("value").textContent = ok ? v.toFixed(2) + "x" : "…";
         $("value").className = !ok ? "" : v < 2 ? "lo" : v < 10 ? "mid" : "hi";
         $("round").textContent = "Tour n° " + (d.id % 100000);
-        $("state").textContent = d.phase === "fly" ? "En vol" : d.phase === "crash" ? "A explosé" : "Décollage dans " + left + " s";
+        document.querySelector("main").classList.toggle("boom", d.phase === "crash");
+        $("state").textContent = d.phase === "fly" ? "En vol" : d.phase === "crash" ? "💥 A explosé" : "Décollage dans " + left + " s";
       })
       .catch(function () { $("state").textContent = "Reconnexion…"; })
       .then(function () { setTimeout(poll, 500); });
