@@ -132,7 +132,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 <div class="app">
   <div class="top">
     <div class="brand"></div>
-    <div class="wallet"><span id="bal">0 BC</span><button id="topup" aria-label="Recharger le solde fictif">+</button></div>
+    <div class="wallet"><span id="bal">0 ₣</span><button id="topup" aria-label="Recharger le solde fictif">+</button></div>
     <div style="width:60px"></div>
   </div>
   <div class="fiction"></div>
@@ -159,8 +159,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   <div>
     <div class="stats">
       <div><span>👤 Nombre de paris</span><b id="sCount">0</b></div>
-      <div><span>Total des paris</span><b id="sTotal">0 BC</b></div>
-      <div><span>Gains totaux</span><b id="sWin">0 BC</b></div>
+      <div><span>Total des paris</span><b id="sTotal">0 ₣</b></div>
+      <div><span>Gains totaux</span><b id="sWin">0 ₣</b></div>
     </div>
     <div class="table">
       <div class="row head"><div>Utilisateur</div><div>Cote</div><div>Pari</div><div>Gain</div></div>
@@ -174,7 +174,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   <p>Place une mise avant le décollage. L'avion monte et la cote augmente. Encaisse avant qu'il explose pour gagner mise × cote.</p>
   <p>Si l'avion explose avant ton encaissement, la mise est perdue. Le « jeu automatique » encaisse tout seul à la cote que tu choisis.</p>
   <p>Le point d'explosion est tiré au hasard à chaque tour, avec un avantage de la maison de 3 %. Personne ne peut le connaître à l'avance, y compris toi.</p>
-  <p>Babo est une démo. Tout l'argent (BC) est fictif et les autres joueurs de la liste sont simulés.</p>
+  <p>Babo est une démo. Tout l'argent (₣) est fictif et les autres joueurs de la liste sont simulés.</p>
   <button class="ok" id="dok">Compris</button>
 </div></div>
 <div class="toast" id="toast"></div>
@@ -184,7 +184,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   var $ = function (id) { return document.getElementById(id); };
   var fmt = function (n) { return Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 2, minimumFractionDigits: 0 }); };
   var WATCH = document.documentElement.getAttribute("data-mode") === "watch";
-  var K = 0.085, CAPM = 12, START_BAL = 100000;
+  var K = 0.10, CAPM = 1000, START_BAL = 100000;
   var mAt = function (t) { return Math.exp(K * t); };
   var tAt = function (v) { return Math.log(v) / K; };
   function rand(a, b, r) { return a + (r || Math.random)() * (b - a); }
@@ -193,7 +193,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   /* ---------- solde fictif ---------- */
   var balance = START_BAL;
   try { var sv = parseFloat(localStorage.getItem("babo_bal")); if (isFinite(sv) && sv >= 0) balance = sv; } catch (e) {}
-  function setBal(v) { balance = Math.round(v * 100) / 100; $("bal").textContent = fmt(balance) + " BC"; try { localStorage.setItem("babo_bal", String(balance)); } catch (e) {} }
+  function setBal(v) { balance = Math.round(v * 100) / 100; $("bal").textContent = fmt(balance) + " ₣"; try { localStorage.setItem("babo_bal", String(balance)); } catch (e) {} }
   setBal(balance);
   $("topup").onclick = function () { if (balance < START_BAL) { setBal(START_BAL); toast("Solde fictif rechargé"); } else toast("Ton solde est déjà plein"); };
   var tt;
@@ -255,8 +255,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
     return p;
   }
   function validAmount(p) {
-    if (!(p.amount >= 100)) { toast("Mise minimale : 100 BC"); return false; }
-    if (p.amount > 70000) { toast("Mise maximale : 70 000 BC"); return false; }
+    if (!(p.amount >= 100)) { toast("Mise minimale : 100 ₣"); return false; }
+    if (p.amount > 70000) { toast("Mise maximale : 70 000 ₣"); return false; }
     return true;
   }
   function place(p) {
@@ -275,7 +275,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   }
   function cashout(p, at) {
     p.win = Math.floor(p.stake * at * 100) / 100; p.cote = at; p.status = "won"; setBal(balance + p.win);
-    toast("Encaissé x" + at.toFixed(2) + " : +" + fmt(p.win) + " BC");
+    toast("Encaissé x" + at.toFixed(2) + " : +" + fmt(p.win) + " ₣");
     myRows.unshift({ you: true, name: "Toi", bet: p.stake, cote: at, win: p.win, done: true, pid: p.id }); myRows = myRows.slice(0, 4);
     paintGo(p); renderRows(); save();
   }
@@ -309,9 +309,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
     var g = p.go, s = p.status; g.className = "go";
     if (s === "idle" || s === "lost") g.innerHTML = 'PLACER UN PARI<small>sur le prochain tour</small>';
     else if (s === "next") { g.classList.add("cancel"); g.innerHTML = 'ANNULER<small>pari prévu au prochain tour</small>'; }
-    else if (s === "queued") { g.classList.add("cancel"); g.innerHTML = 'ANNULER<small>' + fmt(p.stake) + ' BC en jeu</small>'; }
-    else if (s === "live") { g.classList.add("cash"); g.innerHTML = 'ENCAISSER<small>' + fmt(Math.floor(p.stake * m * 100) / 100) + ' BC</small>'; }
-    else if (s === "won") { g.classList.add("won"); g.innerHTML = 'GAGNÉ<small>+' + fmt(p.win) + ' BC (x' + p.cote.toFixed(2) + ')</small>'; }
+    else if (s === "queued") { g.classList.add("cancel"); g.innerHTML = 'ANNULER<small>' + fmt(p.stake) + ' ₣ en jeu</small>'; }
+    else if (s === "live") { g.classList.add("cash"); g.innerHTML = 'ENCAISSER<small>' + fmt(Math.floor(p.stake * m * 100) / 100) + ' ₣</small>'; }
+    else if (s === "won") { g.classList.add("won"); g.innerHTML = 'GAGNÉ<small>+' + fmt(p.win) + ' ₣ (x' + p.cote.toFixed(2) + ')</small>'; }
   }
   $("add").onclick = function () { if (panels.length < 4) mkPanel(400); };
 
@@ -330,7 +330,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   }
   function rowHtml(r) {
     var ok = r.done && r.cote > 0, cls = ok ? "win" : "lost";
-    return '<div class="row"><div class="' + (r.you ? "you" : "lost") + '">' + r.name + '</div><div class="' + cls + '">' + (ok ? "x" + r.cote.toFixed(2) : "x0") + '</div><div style="color:' + (r.you ? "var(--amber)" : "var(--bad)") + '">' + fmt(r.bet) + ' BC</div><div class="' + cls + '">' + fmt(r.win) + ' BC</div></div>';
+    return '<div class="row"><div class="' + (r.you ? "you" : "lost") + '">' + r.name + '</div><div class="' + cls + '">' + (ok ? "x" + r.cote.toFixed(2) : "x0") + '</div><div style="color:' + (r.you ? "var(--amber)" : "var(--bad)") + '">' + fmt(r.bet) + ' ₣</div><div class="' + cls + '">' + fmt(r.win) + ' ₣</div></div>';
   }
   function renderRows() {
     var max = WATCH ? 12 : 8, html = "";
@@ -341,8 +341,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   function updateStats() {
     var k = phase === "wait" ? Math.max(0, Math.min(1, (nowS() - slotStart) / WAIT_MS)) : 1;
     $("sCount").textContent = fmt(Math.round(botStats.count * k));
-    $("sTotal").textContent = fmt(Math.round(botStats.total * k)) + " BC";
-    $("sWin").textContent = fmt(Math.round(botStats.win)) + " BC";
+    $("sTotal").textContent = fmt(Math.round(botStats.total * k)) + " ₣";
+    $("sWin").textContent = fmt(Math.round(botStats.win)) + " ₣";
   }
 
   /* ---------- historique (fourni par le serveur) ---------- */
