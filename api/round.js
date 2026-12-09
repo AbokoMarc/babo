@@ -1,5 +1,3 @@
-// Calendrier des tours, identique pour tous les appareils, sans base de données.
-// Chaque heure UTC démarre une série de tours calculée à partir d'une clé secrète.
 const crypto = require("crypto");
 
 const SECRET = process.env.BABO_SECRET;
@@ -7,8 +5,8 @@ const WAIT = 6000;
 const SHOW = 3000;
 const BLOCK = 3600000;
 const EDGE = 0.03;
-const CAP = 12;
-const K = 0.085;
+const CAP = 1000;
+const K = 0.10;
 
 const seedOf = (id) =>
   crypto.createHmac("sha256", SECRET).update(String(id)).digest("hex");
@@ -18,15 +16,18 @@ const commitOf = (id) =>
 
 function crashOf(id) {
   const r = parseInt(seedOf(id).slice(0, 12), 16) / 2 ** 48;
+
   return Math.min(
     CAP,
-    Math.max(1, Math.floor((100 * (1 - EDGE)) / (1 - r)) / 100)
+    Math.max(
+      1,
+      Math.floor((100 * (1 - EDGE)) / (1 - r)) / 100
+    )
   );
 }
 
 const flyMs = (c) => (Math.log(c) / K) * 1000;
 
-// Tous les tours d'une heure UTC
 function rounds(b) {
   const bs = b * BLOCK;
   const list = [];
@@ -85,10 +86,8 @@ module.exports = (req, res) => {
     crashAt: phase === "crash" ? cur.c : null,
     commit: commitOf(cur.id),
 
-    // Aperçu réservé à la page watch en mode démonstration.
-    ...(req.query &&
-    req.query.preview === "1" &&
-    cur.c !== null
+    // Aperçu de démonstration.
+    ...(req.query && req.query.preview === "1" && cur.c !== null
       ? { previewAt: cur.c }
       : {}),
 
