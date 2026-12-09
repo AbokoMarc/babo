@@ -1,7 +1,7 @@
 const crypto = require("crypto");
 
 const SECRET = process.env.BABO_SECRET;
-const WAIT = 7000;
+const WAIT = 10000;
 const SHOW = 3000;
 const BLOCK = 3600000;
 const EDGE = 0.03;
