@@ -147,7 +147,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
     <canvas id="cv"></canvas>
     <div class="status" id="status"></div>
     <div class="mult" id="mult"></div>
-    <div class="wait on" id="wait"><div class="n" id="wn">5</div><div class="bar"><i id="wbar"></i></div><div style="color:var(--muted);font-size:13px;letter-spacing:.1em;text-transform:uppercase">Décollage imminent</div></div>
+    <div class="wait on" id="wait"><div class="n" id="wn">7</div><div class="bar"><i id="wbar"></i></div><div style="color:var(--muted);font-size:13px;letter-spacing:.1em;text-transform:uppercase">Décollage imminent</div></div>
     <div class="hist" id="hist"></div>
   </div>
 
@@ -447,7 +447,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
     var el = nowS() - slotStart;
     if (phase === "wait") {
       var left = Math.max(0, WAIT_MS - el);
-      $("wn").textContent = Math.max(1, Math.ceil(left / 1000)); $("wbar").style.transform = "scaleX(" + Math.min(1, left / WAIT_MS) + ")";
+      $("wn").textContent = Math.max(1, Math.ceil(left / WAIT_MS * 7)); $("wbar").style.transform = "scaleX(" + Math.min(1, left / WAIT_MS) + ")";
       updateStats(); if (el >= WAIT_MS) startFly();
     } else if (phase === "fly") {
       var t = Math.max(0, (nowS() - flyT0) / 1000); m = Math.min(CAPM, mAt(t));
