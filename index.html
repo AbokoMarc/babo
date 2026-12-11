@@ -124,6 +124,45 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 [data-mode="watch"] .mult { font-size: 76px; }
 [data-mode="watch"] .app { max-width: 560px; }
 .sub { color: var(--muted); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+
+/* ===== Mobile : tout tient dans l'écran, sans scroller ===== */
+body { margin: 0; padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px)); }
+.app { gap: 8px; min-height: calc(100vh - 16px); min-height: calc(100dvh - 16px - env(safe-area-inset-bottom, 0px)); }
+.fiction:empty { display: none; }
+.wallet { padding: 3px; }
+.wallet button { height: 28px; }
+.tabs { gap: 8px; }
+.tab { height: 34px; font-size: 15px; }
+.stage { height: 170px; height: clamp(130px, 25dvh, 250px); }
+.status { top: 8px; font-size: 12px; }
+.mult { right: 12px; font-size: 48px; font-size: clamp(36px, 8dvh, 58px); }
+.wait { gap: 6px; }
+.wait .n { font-size: 52px; font-size: clamp(40px, 9dvh, 76px); }
+.hist { max-height: calc(100% - 20px); }
+
+.bet { grid-template-columns: minmax(0,1fr) 56px 104px; padding: 8px; gap: 4px 6px; }
+.bet .amount { grid-column: 1; grid-row: 1; }
+.bet .amount input { height: 40px; font-size: 18px; }
+.bet .amount .clr { height: 40px; }
+.bet .auto { grid-column: 2; grid-row: 1; height: 40px; font-size: 12px; padding: 0 2px; }
+.bet .chips { grid-column: 1 / 3; grid-row: 2; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+.bet .chips button { height: 30px; font-size: 13px; }
+.bet .go { grid-column: 3; grid-row: 1 / 3; font-size: 14px; padding: 4px; }
+.bet .go small { font-size: 11px; line-height: 1.15; }
+.bet .autoat { grid-column: 1 / 4; grid-row: 3; font-size: 13px; }
+.bet .autoat input { height: 32px; width: 80px; }
+.add { height: 34px; font-size: 14px; max-width: none; }
+
+.board { display: flex; flex-direction: column; flex: 1 1 0; min-height: 112px; }
+.stats { padding: 6px 4px; gap: 4px; }
+.stats span { font-size: 11px; }
+.stats b { font-size: 14px; }
+.table { margin-top: 0; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+#rows { flex: 1 1 0; min-height: 0; overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 16px), transparent); mask-image: linear-gradient(#000 calc(100% - 16px), transparent); }
+.row { padding: 5px 8px; font-size: 13px; }
+.row.head { padding-block: 6px; font-size: 11px; }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
@@ -154,10 +193,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   <div class="histbar" id="hbar"></div>
   <div class="verif"><b>Vérification des tours</b><p id="vNow"></p><p id="vLast"></p></div>
 
-  <div id="bets" style="display:flex;flex-direction:column;gap:12px"></div>
+  <div id="bets" style="display:flex;flex-direction:column;gap:8px"></div>
   <button class="add" id="add">＋ Ajouter un pari</button>
 
-  <div>
+  <div class="board">
     <div class="stats">
       <div><span>👤 Nombre de paris</span><b id="sCount">0</b></div>
       <div><span>Total des paris</span><b id="sTotal">0 ₣</b></div>
@@ -230,7 +269,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
     var el = document.createElement("div"); el.className = "bet";
     el.innerHTML =
       '<div class="amount"><input inputmode="numeric" aria-label="Montant de la mise"><button class="clr" aria-label="Effacer">✕</button></div>' +
-      '<button class="auto">Activer le jeu automatique</button>' +
+      '<button class="auto" aria-label="Jeu automatique">AUTO</button>' +
       '<button class="rm" aria-label="Retirer ce pari">✕</button>' +
       '<div class="chips"></div><button class="go"></button>' +
       '<div class="autoat"><label>Encaisser automatiquement à</label><input inputmode="decimal" aria-label="Cote d\'encaissement automatique"><span>x</span></div>';
@@ -238,10 +277,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
     p.go = el.querySelector(".go"); p.autoBtn = el.querySelector(".auto"); p.autoRow = el.querySelector(".autoat");
     p.autoInp = p.autoRow.querySelector("input"); p.autoInp.value = p.autoAt;
     var chips = el.querySelector(".chips");
-    CHIPS.forEach(function (c) { var b = document.createElement("button"); b.textContent = c; b.onclick = function () { if (canEdit(p)) { p.amount = c; p.inp.value = c; } }; chips.appendChild(b); });
+    CHIPS.forEach(function (c) { var b = document.createElement("button"); b.textContent = c >= 1000 ? (c / 1000) + "k" : c; b.setAttribute("aria-label", c + " ₣"); b.onclick = function () { if (canEdit(p)) { p.amount = c; p.inp.value = c; } }; chips.appendChild(b); });
     p.inp.oninput = function () { var v = parseFloat(p.inp.value.replace(",", ".")); p.amount = isFinite(v) ? v : 0; };
     el.querySelector(".clr").onclick = function () { if (canEdit(p)) { p.inp.value = ""; p.amount = 0; p.inp.focus(); } };
-    p.autoBtn.onclick = function () { p.auto = !p.auto; p.autoBtn.classList.toggle("on", p.auto); p.autoRow.classList.toggle("on", p.auto); p.autoBtn.textContent = p.auto ? "Jeu automatique activé" : "Activer le jeu automatique"; };
+    p.autoBtn.onclick = function () { p.auto = !p.auto; p.autoBtn.classList.toggle("on", p.auto); p.autoRow.classList.toggle("on", p.auto); p.autoBtn.textContent = p.auto ? "AUTO ✓" : "AUTO"; };
     p.autoInp.oninput = function () { var v = parseFloat(p.autoInp.value.replace(",", ".")); p.autoAt = isFinite(v) && v >= 1.01 ? Math.min(v, CAPM) : 0; };
     p.autoInp.onchange = function () { p.autoInp.value = p.autoAt || ""; save(); };
     el.querySelector(".rm").onclick = function () {
@@ -334,7 +373,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
     return '<div class="row"><div class="' + (r.you ? "you" : "lost") + '">' + r.name + '</div><div class="' + cls + '">' + (ok ? "x" + r.cote.toFixed(2) : "x0") + '</div><div style="color:' + (r.you ? "var(--amber)" : "var(--bad)") + '">' + fmt(r.bet) + ' ₣</div><div class="' + cls + '">' + fmt(r.win) + ' ₣</div></div>';
   }
   function renderRows() {
-    var max = WATCH ? 12 : 8, html = "";
+    var max = WATCH ? 12 : 16, html = "";
     myRows.forEach(function (r) { html += rowHtml(r); });
     bots.slice(0, max - myRows.length).forEach(function (r) { html += rowHtml(r); });
     $("rows").innerHTML = html;
